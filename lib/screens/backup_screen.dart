@@ -42,7 +42,7 @@ class _BackupScreenState extends State<BackupScreen> {
       });
       final encrypted = await VaultCipher.encryptBackup(json, password);
       final fileName =
-          'ledger-backup-${DateTime.now().millisecondsSinceEpoch}.ledgerbackup';
+          'Ledger-backup-${DateTime.now().millisecondsSinceEpoch}.ledgerbackup';
       final bytes = Uint8List.fromList(utf8.encode(encrypted));
       if (kIsWeb) {
         web_download.downloadBackup(fileName, bytes);

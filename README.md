@@ -154,8 +154,8 @@ test/
 
 ### Setup
 
-git clone https://github.com/nanathedev45/ledger.git
-cd ledger
+git clone https://github.com/nanathedev45/Ledger.git
+cd Ledger
 flutter pub get
 
 ### Run
