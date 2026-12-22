@@ -89,15 +89,15 @@ FinancialProfile computeProfile(
   if (inWindow.isEmpty) {
     return const FinancialProfile(
       archetype: FinancialArchetype.insufficientData,
-      archetypeLabel: 'Insufficient Data',
-      summary: 'Log a few transactions to unlock your financial profile.',
+      archetypeLabel: 'Not enough yet',
+      summary: 'Record a few weeks of money in and out and a pattern will show here.',
       signals: [],
       advice: [
         Advice(
-          headline: 'Start logging',
+          headline: 'Record both directions',
           detail:
-          'The engine needs at least a few transactions (income and '
-              'expense) in the last 30 days to give meaningful advice.',
+          'This reads the last 30 days. It needs some money in as well as '
+              'money out to say anything useful.',
           severity: 'neutral',
         ),
       ],
@@ -144,37 +144,37 @@ FinancialProfile computeProfile(
       name: 'Savings rate',
       value: savingsRate.clamp(0.0, 1.0),
       interpretation: savingsRate >= 0.3
-          ? 'Strong — you save ${(savingsRate * 100).toStringAsFixed(0)}% of income.'
+          ? 'You keep ${(savingsRate * 100).toStringAsFixed(0)}% of what comes in.'
           : savingsRate >= 0.1
-          ? 'Moderate — you save ${(savingsRate * 100).toStringAsFixed(0)}% of income.'
+          ? 'You keep ${(savingsRate * 100).toStringAsFixed(0)}% of what comes in.'
           : savingsRate >= 0
-          ? 'Thin — you save only ${(savingsRate * 100).toStringAsFixed(0)}%.'
-          : 'Negative — you spend more than you earn.',
+          ? 'You keep ${(savingsRate * 100).toStringAsFixed(0)}% of what comes in.'
+          : 'More went out than came in.',
     ),
     FeatureSignal(
-      name: 'Expense-to-income',
+      name: 'Spent of income',
       value: expenseRatio.clamp(0.0, 2.0) / 2.0,
       interpretation: expenseRatio <= 0.7
-          ? 'Healthy ratio.'
+          ? 'Plenty of room left over.'
           : expenseRatio <= 1.0
-          ? 'Tight — you spend most of your income.'
-          : 'Overspending — expenses exceed income.',
+          ? 'Most of what comes in goes out.'
+          : 'Spending is above income.',
     ),
     FeatureSignal(
-      name: 'Spending consistency',
+      name: 'Steadiness',
       value: (1.0 - cv.clamp(0.0, 1.0)).clamp(0.0, 1.0),
       interpretation: cv < 0.5
-          ? 'Steady day-to-day spending.'
-          : 'Volatile — some days much higher than others.',
+          ? 'Days look much the same.'
+          : 'A few days carry most of the spending.',
     ),
     FeatureSignal(
-      name: 'Transaction frequency',
+      name: 'Entries per week',
       value: (perWeek / 20.0).clamp(0.0, 1.0),
       interpretation: perWeek > 10
-          ? 'Frequent transactions (${perWeek.toStringAsFixed(1)}/week).'
+          ? '${perWeek.toStringAsFixed(1)} a week. Detailed record.'
           : perWeek > 3
-          ? 'Occasional transactions (${perWeek.toStringAsFixed(1)}/week).'
-          : 'Rare transactions (${perWeek.toStringAsFixed(1)}/week).',
+          ? '${perWeek.toStringAsFixed(1)} a week.'
+          : '${perWeek.toStringAsFixed(1)} a week. Some entries may be missing.',
     ),
   ];
 
@@ -273,43 +273,43 @@ _ArchetypeMeta _archetypeMeta(FinancialArchetype arch) {
   switch (arch) {
     case FinancialArchetype.steadySaver:
       return const _ArchetypeMeta(
-        'Steady Saver',
-        'You consistently keep a healthy margin between income and spend.',
+        'Steady saver',
+        'A good share of what comes in stays put, month after month.',
       );
     case FinancialArchetype.disciplinedBuilder:
       return const _ArchetypeMeta(
-        'Disciplined Builder',
-        'Your spending is predictable and you make room for savings.',
+        'Careful builder',
+        'Spending is predictable and some money is left over.',
       );
     case FinancialArchetype.cautiousSpender:
       return const _ArchetypeMeta(
-        'Cautious Spender',
-        'You keep spending controlled but have room to save more.',
+        'Careful spender',
+        'Spending is under control, but little is being kept back.',
       );
     case FinancialArchetype.balancedUser:
       return const _ArchetypeMeta(
-        'Balanced User',
-        'You earn and spend in rough balance — neither thrifty nor reckless.',
+        'Even keel',
+        'Money in and money out roughly match.',
       );
     case FinancialArchetype.impulseSpender:
       return const _ArchetypeMeta(
-        'Impulse Spender',
-        'Some days carry much higher spend than others — watch for spikes.',
+        'Spiky spender',
+        'Most days are quiet, then a few days take a big bite.',
       );
     case FinancialArchetype.paycheckToPaycheck:
       return const _ArchetypeMeta(
-        'Paycheck-to-Paycheck',
+        'Spent as it lands',
         'Money goes out almost as fast as it comes in.',
       );
     case FinancialArchetype.yoloSpender:
       return const _ArchetypeMeta(
-        'YOLO Spender',
-        'Your expenses regularly exceed income. Time to rein in.',
+        'Running short',
+        'More is going out than coming in.',
       );
     case FinancialArchetype.insufficientData:
       return const _ArchetypeMeta(
-        'Insufficient Data',
-        'Log more transactions to see a profile.',
+        'Not enough yet',
+        'Record a few more entries to see a pattern.',
       );
   }
 }
@@ -326,57 +326,57 @@ List<Advice> _generateAdvice({
   switch (archetype) {
     case FinancialArchetype.steadySaver:
       tips.add(const Advice(
-        headline: 'Keep it up',
-        detail: 'Your savings rate is strong. Consider setting an even '
-            'higher savings target this month to stretch further.',
+        headline: 'Raise the target',
+        detail: 'You are keeping plenty back. A higher savings target '
+            'would put that margin somewhere on purpose.',
         severity: 'positive',
       ));
       break;
     case FinancialArchetype.disciplinedBuilder:
       tips.add(const Advice(
-        headline: 'Solid foundation',
-        detail: 'Predictable spending is a real asset. Consider allocating '
-            'a portion to a savings goal.',
+        headline: 'Name the leftover',
+        detail: 'What is left at the end of the month tends to get spent. '
+            'Move part of it to Savings when it comes in.',
         severity: 'positive',
       ));
       break;
     case FinancialArchetype.cautiousSpender:
       tips.add(const Advice(
-        headline: 'Small push',
-        detail: 'You\'re comfortable but not saving much. Try moving 5% '
-            'more of your income to savings next month.',
+        headline: 'Keep back 5% more',
+        detail: 'Next month, move 5% of each payment to Savings the day '
+            'it arrives.',
         severity: 'neutral',
       ));
       break;
     case FinancialArchetype.balancedUser:
       tips.add(const Advice(
-        headline: 'Stay balanced',
-        detail: 'You spend roughly what you earn. The biggest gains come '
-            'from automating a small monthly savings transfer.',
+        headline: 'Pay yourself first',
+        detail: 'In and out match, so nothing is left over. Set a small '
+            'savings amount aside before spending starts.',
         severity: 'neutral',
       ));
       break;
     case FinancialArchetype.impulseSpender:
       tips.add(const Advice(
-        headline: 'Watch the spikes',
-        detail: 'Some days see much higher spending. Try batching '
-            'discretionary purchases or setting a per-day cap.',
+        headline: 'Look at the big days',
+        detail: 'A handful of days drive the total. Check them in Reports '
+            'and see what they have in common.',
         severity: 'warning',
       ));
       break;
     case FinancialArchetype.paycheckToPaycheck:
       tips.add(const Advice(
-        headline: 'Build a buffer',
-        detail: 'Aim to keep a small margin each month. Even GH₵50 '
-            'retained is progress. Consider trimming one recurring expense.',
+        headline: 'Keep a small buffer',
+        detail: 'Hold back even GH₵50 a month. Dropping one regular '
+            'expense is usually the easiest way to find it.',
         severity: 'warning',
       ));
       break;
     case FinancialArchetype.yoloSpender:
       tips.add(const Advice(
-        headline: 'Invert the trend',
-        detail: 'Expenses exceed income. Identify your top 3 expense '
-            'categories this month and try to reduce each by 20%.',
+        headline: 'Cut the top three',
+        detail: 'Find your three biggest categories in Reports and set '
+            'a budget for each, a fifth below this month.',
         severity: 'warning',
       ));
       break;
@@ -386,28 +386,28 @@ List<Advice> _generateAdvice({
 
   if (expenseRatio > 0.9 && expenseRatio <= 1.0) {
     tips.add(const Advice(
-      headline: 'No margin left',
-      detail: 'You spend more than 90% of income. Even small income '
-          'increases or expense cuts can shift you to "saving" territory.',
+      headline: 'Under 10% left over',
+      detail: 'Over 90% of income is going out. A small cut on either '
+          'side tips the month into savings.',
       severity: 'warning',
     ));
   }
   if (cv > 1.2) {
     tips.add(const Advice(
-      headline: 'High variability',
-      detail: 'Your daily spending varies a lot. Budgets work better when '
-          'you know your typical day. Consider checking the weekly report.',
+      headline: 'Uneven days',
+      detail: 'Spending swings a lot from day to day. The weekly report '
+          'shows which days.',
       severity: 'neutral',
     ));
   }
   if (savingsRate < 0.1 && savingsRate >= 0) {
     tips.add(Advice(
-      headline: 'Set a goal',
+      headline: 'Set a savings target',
       detail: monthlyBudget != null
-          ? 'Try a savings target of 10% of your income. With a monthly '
-          'budget of GH₵${monthlyBudget.toStringAsFixed(0)}, aim for '
-          'GH₵${(monthlyBudget * 0.1).toStringAsFixed(0)} saved.'
-          : 'Try a savings target of 10% of your income this month.',
+          ? 'Start at a tenth. Your budgets add up to '
+          'GH₵ ${monthlyBudget.toStringAsFixed(0)}, so try '
+          'GH₵ ${(monthlyBudget * 0.1).toStringAsFixed(0)} a month.'
+          : 'Start at a tenth of what comes in this month.',
       severity: 'neutral',
     ));
   }

@@ -92,8 +92,8 @@ void main() {
     await tester.tap(find.byTooltip('Show amounts'));
     await tester.pump();
     expect(find.text('Balance now'), findsOneWidget);
-    expect(find.text('GH₵ 100.00'), findsOneWidget); // start of day
-    expect(find.text('GH₵ 70.00'), findsNWidgets(2)); // headline + "now"
+    expect(find.text('GH₵ 100.00'), findsOneWidget); // opened at
+    expect(find.text('GH₵ 70.00'), findsOneWidget); // headline
     expect(find.textContaining('−GH₵ 30.00 (−30.0%)'), findsOneWidget);
 
     // Previous day.
@@ -103,10 +103,11 @@ void main() {
     expect(find.text('Pocket money'), findsOneWidget);
     expect(find.text('Lunch'), findsNothing);
     expect(find.text('Balance at 23:59'), findsOneWidget);
-    expect(find.text('GH₵ 0.00'), findsOneWidget); // opened empty
+    expect(find.text('GH₵ 0.00'), findsNWidgets(2)); // opened empty, no out
     expect(
         find.descendant(
-            of: find.byType(BalanceCard), matching: find.text('+GH₵ 100.00')),
+            of: find.byType(BalanceCard),
+            matching: find.textContaining('+GH₵ 100.00')),
         findsOneWidget);
 
     // Calendar sheet → "Today" jumps back.

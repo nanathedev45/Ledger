@@ -8,7 +8,8 @@ import 'package:flutter/material.dart';
 
 import '../bootstrap.dart';
 import '../storage/pin_store.dart';
-import 'home_screen.dart';
+import '../theme/ledger_theme.dart';
+import 'app_shell.dart';
 import 'pin_setup_screen.dart';
 import 'pin_unlock_screen.dart';
 
@@ -42,11 +43,7 @@ class _LaunchGateState extends State<LaunchGate> {
     if (!mounted) return;
     Navigator.of(context).pushReplacement(PageRouteBuilder<void>(
       transitionDuration: const Duration(milliseconds: 180),
-      pageBuilder: (_, __, ___) => HomeScreen(
-        ledger: stores.ledger,
-        budget: stores.budget,
-        savings: stores.savings,
-      ),
+      pageBuilder: (_, __, ___) => AppShell(stores: stores),
       transitionsBuilder: (_, animation, __, child) =>
           FadeTransition(opacity: animation, child: child),
     ));
@@ -89,10 +86,12 @@ class _Splash extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       body: Center(
-        child: Icon(
-          Icons.account_balance_wallet_outlined,
-          size: 56,
-          color: Theme.of(context).colorScheme.primary,
+        child: Text(
+          'Ledger',
+          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                fontSize: 28,
+                letterSpacing: -0.6,
+              ),
         ),
       ),
     );
@@ -113,25 +112,25 @@ class _LoadError extends StatelessWidget {
             padding: const EdgeInsets.all(32),
             child: Column(
               mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Icons.error_outline,
-                    size: 48, color: theme.colorScheme.error),
-                const SizedBox(height: 16),
                 Text('Ledger couldn\'t open your data',
-                    style: theme.textTheme.titleLarge,
-                    textAlign: TextAlign.center),
+                    style: theme.textTheme.titleLarge),
                 const SizedBox(height: 8),
                 Text(
-                  'Close the app and open it again. If this keeps happening, '
-                  'the details below will help with troubleshooting.',
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodyMedium,
+                  'Close the app and open it again. If it happens again, '
+                  'the error below says what went wrong.',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: context.palette.inkMuted,
+                    height: 1.45,
+                  ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 20),
                 SelectableText(
                   '$error',
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodySmall,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    fontFamily: 'monospace',
+                  ),
                 ),
               ],
             ),

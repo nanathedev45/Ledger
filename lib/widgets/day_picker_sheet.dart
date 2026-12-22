@@ -1,11 +1,12 @@
 // lib/widgets/day_picker_sheet.dart
 //
 // Bottom-sheet month calendar. One tap on a day picks it and closes the
-// sheet. Days with transactions get a dot (green = net in, red = net out).
+// sheet. Days with transactions get a dot (green = net in, ink = net out).
 // Future days are disabled. Weeks start on Monday, like the weekly report.
 
 import 'package:flutter/material.dart';
 
+import '../theme/ledger_theme.dart';
 import '../utils/date_format.dart';
 
 /// Shows the calendar and resolves to the picked day (midnight), or null.
@@ -17,9 +18,6 @@ Future<DateTime?> showDayPickerSheet(
   return showModalBottomSheet<DateTime>(
     context: context,
     isScrollControlled: true,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-    ),
     builder: (_) => _DayPickerSheet(selected: selected, netByDay: netByDay),
   );
 }
@@ -66,32 +64,23 @@ class _DayPickerSheetState extends State<_DayPickerSheet> {
 
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: 32,
-              height: 4,
-              margin: const EdgeInsets.only(bottom: 12),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.onSurface.withOpacity(0.25),
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
             Row(
               children: [
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    formatMonthYear(_month),
+                    style: theme.textTheme.titleLarge,
+                  ),
+                ),
                 IconButton(
                   tooltip: 'Previous month',
                   onPressed: canGoBack ? () => _shiftMonth(-1) : null,
                   icon: const Icon(Icons.chevron_left),
-                ),
-                Expanded(
-                  child: Text(
-                    formatMonthYear(_month),
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.titleMedium,
-                  ),
                 ),
                 IconButton(
                   tooltip: 'Next month',
@@ -100,16 +89,14 @@ class _DayPickerSheetState extends State<_DayPickerSheet> {
                 ),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
             Row(
               children: weekdayInitials
                   .map((d) => Expanded(
                         child: Text(
                           d,
                           textAlign: TextAlign.center,
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            color: theme.colorScheme.onSurface.withOpacity(0.6),
-                          ),
+                          style: eyebrow(context),
                         ),
                       ))
                   .toList(),
@@ -138,16 +125,15 @@ class _DayPickerSheetState extends State<_DayPickerSheet> {
                     spacing: 16,
                     runSpacing: 4,
                     children: [
-                      _LegendDot(color: Colors.green.shade600, label: 'Net in'),
                       _LegendDot(
-                          color: theme.colorScheme.error, label: 'Net out'),
+                          color: context.palette.income, label: 'Net in'),
+                      _LegendDot(color: context.palette.ink, label: 'Net out'),
                     ],
                   ),
                 ),
-                TextButton.icon(
+                TextButton(
                   onPressed: () => Navigator.of(context).pop(_today),
-                  icon: const Icon(Icons.today_outlined),
-                  label: const Text('Today'),
+                  child: const Text('Today'),
                 ),
               ],
             ),
@@ -199,20 +185,20 @@ class _MonthGrid extends StatelessWidget {
   }
 
   Widget _dayCell(BuildContext context, DateTime day) {
-    final scheme = Theme.of(context).colorScheme;
+    final p = context.palette;
     final isFuture = day.isAfter(today);
     final isSelected = day == selected;
     final isToday = day == today;
     final net = netByDay[day];
 
-    Color textColor = scheme.onSurface;
-    if (isFuture) textColor = scheme.onSurface.withOpacity(0.3);
-    if (isSelected) textColor = scheme.onPrimary;
+    Color textColor = p.ink;
+    if (isFuture) textColor = p.inkFaint;
+    if (isSelected) textColor = p.paper;
 
     Color? dotColor;
     if (net != null) {
-      dotColor = net >= 0 ? Colors.green.shade600 : scheme.error;
-      if (isSelected) dotColor = scheme.onPrimary;
+      dotColor = net >= 0 ? p.income : p.ink;
+      if (isSelected) dotColor = p.paper;
     }
 
     return Center(
@@ -229,10 +215,10 @@ class _MonthGrid extends StatelessWidget {
             width: 42,
             height: 42,
             decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: isSelected ? scheme.primary : null,
+              borderRadius: BorderRadius.circular(10),
+              color: isSelected ? p.ink : null,
               border: isToday && !isSelected
-                  ? Border.all(color: scheme.primary, width: 1.5)
+                  ? Border.all(color: p.ink, width: 1)
                   : null,
             ),
             child: Column(
@@ -242,13 +228,17 @@ class _MonthGrid extends StatelessWidget {
                   '${day.day}',
                   style: TextStyle(
                     color: textColor,
-                    fontWeight: isToday || isSelected ? FontWeight.w700 : null,
+                    fontSize: 15,
+                    fontFeatures: tabular,
+                    fontWeight: isToday || isSelected
+                        ? FontWeight.w600
+                        : FontWeight.w400,
                   ),
                 ),
                 const SizedBox(height: 2),
                 Container(
-                  width: 5,
-                  height: 5,
+                  width: 4,
+                  height: 4,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: dotColor ?? Colors.transparent,
@@ -274,8 +264,8 @@ class _LegendDot extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Container(
-          width: 8,
-          height: 8,
+          width: 6,
+          height: 6,
           decoration: BoxDecoration(shape: BoxShape.circle, color: color),
         ),
         const SizedBox(width: 6),

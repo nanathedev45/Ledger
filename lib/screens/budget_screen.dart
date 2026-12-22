@@ -1,60 +1,86 @@
 // lib/screens/budget_screen.dart
+//
+// Monthly limits per category, measured against this month's spending.
 
 import 'package:flutter/material.dart';
 
 import '../models/category.dart';
-import '../navigation/screen_id.dart';
 import '../reports/reports.dart';
-import '../reports/savings.dart';
 import '../state/budget_state.dart';
 import '../state/ledger_state.dart';
+import '../theme/ledger_theme.dart';
 import '../utils/currency_format.dart';
-import '../widgets/ledger_drawer.dart';
+import '../utils/date_format.dart';
+import '../widgets/ledger_ui.dart';
 
-class BudgetScreen extends StatefulWidget {
+class BudgetScreen extends StatelessWidget {
   final LedgerState ledger;
   final BudgetState budget;
-  final SavingsGoal savings;
 
-  const BudgetScreen({
-    Key? key,
-    required this.ledger,
-    required this.budget,
-    required this.savings,
-  }) : super(key: key);
+  const BudgetScreen({Key? key, required this.ledger, required this.budget})
+      : super(key: key);
 
-  @override
-  State<BudgetScreen> createState() => _BudgetScreenState();
-}
+  Future<void> _add(BuildContext context) async {
+    final used = budget.limits.keys.toSet();
+    final available =
+        Categories.expensePresets.where((c) => !used.contains(c.id)).toList();
+    if (available.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Every category already has a budget')),
+      );
+      return;
+    }
+    final result = await showLedgerSheet<_LimitResult>(
+      context,
+      title: 'New budget',
+      builder: (_) => _LimitForm(categories: available),
+    );
+    if (result != null && result.amount != null) {
+      await budget.setLimit(result.categoryId, result.amount!);
+    }
+  }
 
-class _BudgetScreenState extends State<BudgetScreen> {
+  Future<void> _edit(BuildContext context, String id, double limit) async {
+    final result = await showLedgerSheet<_LimitResult>(
+      context,
+      title: '${Categories.labelOf(id)} budget',
+      builder: (_) => _LimitForm(
+        categories: [Categories.byId(id) ?? Categories.otherExpense],
+        initial: limit,
+        canRemove: true,
+      ),
+    );
+    if (result == null) return;
+    if (result.amount == null) {
+      await budget.clearLimit(id);
+    } else {
+      await budget.setLimit(id, result.amount!);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      drawer: LedgerDrawer(
-        current: ScreenId.budget,
-        ledger: widget.ledger,
-        budget: widget.budget,
-        savings: widget.savings,
-      ),
       appBar: AppBar(
         title: const Text('Budget'),
-      ),
-      floatingActionButton: FloatingActionButton(
-        tooltip: 'Add budget',
-        onPressed: _showAddDialog,
-        child: const Icon(Icons.add),
+        actions: [
+          IconButton(
+            tooltip: 'Add budget',
+            onPressed: () => _add(context),
+            icon: const Icon(Icons.add),
+          ),
+          const SizedBox(width: 8),
+        ],
       ),
       body: AnimatedBuilder(
-        animation: Listenable.merge([widget.ledger, widget.budget]),
+        animation: Listenable.merge([ledger, budget]),
         builder: (context, _) {
           final now = DateTime.now();
           final breakdown = getCategoryBreakdown(
-            widget.ledger.transactions,
+            ledger.transactions,
             DateTime(now.year, now.month, 1),
             DateTime(now.year, now.month, now.day),
           );
-
           final spentBy = <String, double>{};
           for (final c in breakdown) {
             if (c.categoryId != null && c.expense > 0) {
@@ -62,270 +88,301 @@ class _BudgetScreenState extends State<BudgetScreen> {
             }
           }
 
-          final limits = widget.budget.limits;
+          final limits = budget.limits;
           if (limits.isEmpty) {
-            return const Center(
-              child: Padding(
-                padding: EdgeInsets.all(24),
-                child: Text(
-                  'No budgets set yet.\nTap + to add a monthly budget for a category.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.grey),
+            return ListView(
+              children: [
+                const EmptyNote(
+                  title: 'No budgets yet.',
+                  body: 'Give a category a monthly limit and this page shows '
+                      'how much of it is left.',
                 ),
-              ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: FilledButton(
+                      onPressed: () => _add(context),
+                      child: const Text('Set a budget'),
+                    ),
+                  ),
+                ),
+              ],
             );
           }
 
           final entries = limits.entries.toList()
-            ..sort((a, b) =>
-                Categories.labelOf(a.key).compareTo(Categories.labelOf(b.key)));
+            ..sort((a, b) {
+              final ra = (spentBy[a.key] ?? 0) / a.value;
+              final rb = (spentBy[b.key] ?? 0) / b.value;
+              return rb.compareTo(ra);
+            });
+          final totalLimit = limits.values.fold(0.0, (a, b) => a + b);
+          final totalSpent =
+              entries.fold(0.0, (a, e) => a + (spentBy[e.key] ?? 0));
+          final daysInMonth = DateTime(now.year, now.month + 1, 0).day;
+          final daysLeft = daysInMonth - now.day + 1;
 
-          return ListView.builder(
-            padding: const EdgeInsets.all(16),
-            itemCount: entries.length,
-            itemBuilder: (context, i) {
-              final id = entries[i].key;
-              final limit = entries[i].value;
-              final spent = spentBy[id] ?? 0.0;
-              final ratio = limit > 0 ? spent / limit : 0.0;
-              return _BudgetRow(
-                categoryId: id,
-                limit: limit,
-                spent: spent,
-                ratio: ratio,
-                onEdit: () => _showEditDialog(id, limit),
-              );
-            },
+          return ListView(
+            padding: const EdgeInsets.only(bottom: 32),
+            children: [
+              _Summary(
+                month: formatMonthYear(now),
+                spent: totalSpent,
+                limit: totalLimit,
+                daysLeft: daysLeft,
+              ),
+              const SectionLabel('By category'),
+              const Divider(),
+              for (final e in entries)
+                _BudgetLine(
+                  label: Categories.labelOf(e.key),
+                  spent: spentBy[e.key] ?? 0,
+                  limit: e.value,
+                  onTap: () => _edit(context, e.key, e.value),
+                ),
+            ],
           );
         },
       ),
     );
   }
-
-  Future<void> _showAddDialog() async {
-    final used = widget.budget.limits.keys.toSet();
-    final available =
-        Categories.expensePresets.where((c) => !used.contains(c.id)).toList();
-
-    if (available.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('All categories already have budgets')),
-      );
-      return;
-    }
-
-    Category selected = available.first;
-    final controller = TextEditingController();
-
-    final result = await showDialog<MapEntry<String, double>?>(
-      context: context,
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (ctx, setLocal) => AlertDialog(
-            title: const Text('Add budget'),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                DropdownButtonFormField<Category>(
-                  value: selected,
-                  items: available
-                      .map((c) => DropdownMenuItem(
-                            value: c,
-                            child: Text(c.label),
-                          ))
-                      .toList(),
-                  onChanged: (c) {
-                    if (c != null) setLocal(() => selected = c);
-                  },
-                  decoration: const InputDecoration(labelText: 'Category'),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: controller,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
-                  autofocus: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Monthly limit',
-                    prefixText: 'GH₵ ',
-                    hintText: '0.00',
-                  ),
-                ),
-              ],
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(ctx).pop(),
-                child: const Text('Cancel'),
-              ),
-              TextButton(
-                onPressed: () {
-                  final parsed = double.tryParse(controller.text.trim());
-                  if (parsed == null || parsed <= 0) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Enter a positive amount')),
-                    );
-                    return;
-                  }
-                  Navigator.of(ctx).pop(MapEntry(selected.id, parsed));
-                },
-                child: const Text('Save'),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-
-    controller.dispose();
-
-    if (result != null) {
-      await widget.budget.setLimit(result.key, result.value);
-    }
-  }
-
-  Future<void> _showEditDialog(String categoryId, double currentLimit) async {
-    final controller = TextEditingController(
-      text: currentLimit.toStringAsFixed(2),
-    );
-
-    final action = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Edit ${Categories.labelOf(categoryId)} budget'),
-        content: TextField(
-          controller: controller,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: const InputDecoration(
-            labelText: 'Monthly limit',
-            prefixText: 'GH₵ ',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop('delete'),
-            child: const Text('Delete', style: TextStyle(color: Colors.red)),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop('cancel'),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop('save'),
-            child: const Text('Save'),
-          ),
-        ],
-      ),
-    );
-
-    if (!mounted) {
-      controller.dispose();
-      return;
-    }
-
-    if (action == 'delete') {
-      await widget.budget.clearLimit(categoryId);
-    } else if (action == 'save') {
-      final parsed = double.tryParse(controller.text.trim());
-      if (parsed == null || parsed <= 0) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Enter a positive amount')),
-        );
-      } else {
-        await widget.budget.setLimit(categoryId, parsed);
-      }
-    }
-
-    controller.dispose();
-  }
 }
 
-class _BudgetRow extends StatelessWidget {
-  final String categoryId;
-  final double limit;
+class _Summary extends StatelessWidget {
+  final String month;
   final double spent;
-  final double ratio;
-  final VoidCallback onEdit;
+  final double limit;
+  final int daysLeft;
 
-  const _BudgetRow({
-    required this.categoryId,
-    required this.limit,
+  const _Summary({
+    required this.month,
     required this.spent,
-    required this.ratio,
-    required this.onEdit,
+    required this.limit,
+    required this.daysLeft,
   });
 
   @override
   Widget build(BuildContext context) {
-    final color = ratio >= 1.0
-        ? Colors.red
-        : ratio >= 0.75
-            ? Colors.amber.shade800
-            : Colors.green;
+    final p = context.palette;
+    final left = limit - spent;
+    final over = left < 0;
+    final perDay = over ? 0.0 : left / daysLeft;
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      child: InkWell(
-        onTap: onEdit,
-        borderRadius: BorderRadius.circular(12),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    Categories.labelOf(categoryId),
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w600,
-                      fontSize: 16,
-                    ),
-                  ),
-                  Text(
-                    '${(ratio * 100).toStringAsFixed(0)}%',
-                    style: TextStyle(
-                      color: color,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(month, style: TextStyle(fontSize: 14, color: p.inkMuted)),
+          const SizedBox(height: 4),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Money(
+              left.abs(),
+              sign: over ? '−' : '',
+              color: over ? p.danger : p.ink,
+              style: const TextStyle(
+                fontSize: 40,
+                fontWeight: FontWeight.w500,
+                letterSpacing: -1.4,
+                height: 1.1,
               ),
-              const SizedBox(height: 8),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: LinearProgressIndicator(
-                  value: ratio.clamp(0.0, 1.0),
-                  minHeight: 8,
-                  backgroundColor: color.withOpacity(0.15),
-                  valueColor: AlwaysStoppedAnimation<Color>(color),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            over ? 'over budget this month' : 'left to spend this month',
+            style: TextStyle(fontSize: 14, color: p.inkMuted),
+          ),
+          const SizedBox(height: 18),
+          Meter(
+            value: limit > 0 ? spent / limit : 0,
+            color: over ? p.danger : p.ink,
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'GH₵ ${formatAmount(spent)} of ${formatAmount(limit)}',
+                  style: TextStyle(
+                      fontSize: 13, color: p.inkMuted, fontFeatures: tabular),
                 ),
               ),
-              const SizedBox(height: 8),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'GH₵ ${formatAmount(spent)} spent',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: Colors.grey,
-                    ),
-                  ),
-                  Text(
-                    'of GH₵ ${formatAmount(limit)}',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: Colors.grey,
-                    ),
-                  ),
-                ],
+              Text(
+                over
+                    ? '$daysLeft ${daysLeft == 1 ? 'day' : 'days'} left'
+                    : 'GH₵ ${formatAmount(perDay)} a day for $daysLeft '
+                        '${daysLeft == 1 ? 'day' : 'days'}',
+                style: TextStyle(
+                    fontSize: 13, color: p.inkMuted, fontFeatures: tabular),
               ),
             ],
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _BudgetLine extends StatelessWidget {
+  final String label;
+  final double spent;
+  final double limit;
+  final VoidCallback onTap;
+
+  const _BudgetLine({
+    required this.label,
+    required this.spent,
+    required this.limit,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final ratio = limit > 0 ? spent / limit : 0.0;
+    final over = spent > limit;
+    final left = limit - spent;
+
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: p.rule)),
+        ),
+        child: Column(
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Expanded(
+                  child: Text(label,
+                      style: const TextStyle(
+                          fontSize: 16, fontWeight: FontWeight.w500)),
+                ),
+                Money(
+                  spent,
+                  style: const TextStyle(
+                      fontSize: 15, fontWeight: FontWeight.w500),
+                ),
+                Text(
+                  ' / ${formatAmount(limit)}',
+                  style: TextStyle(
+                      fontSize: 13, color: p.inkMuted, fontFeatures: tabular),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Meter(value: ratio, height: 3, color: over ? p.danger : p.ink),
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                over
+                    ? 'Over by GH₵ ${formatAmount(-left)}'
+                    : 'GH₵ ${formatAmount(left)} left',
+                style: TextStyle(
+                  fontSize: 13,
+                  color: over ? p.danger : p.inkMuted,
+                  fontFeatures: tabular,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
+    );
+  }
+}
+
+/// amount == null means "remove this budget".
+class _LimitResult {
+  final String categoryId;
+  final double? amount;
+  const _LimitResult(this.categoryId, this.amount);
+}
+
+class _LimitForm extends StatefulWidget {
+  final List<Category> categories;
+  final double? initial;
+  final bool canRemove;
+
+  const _LimitForm({
+    required this.categories,
+    this.initial,
+    this.canRemove = false,
+  });
+
+  @override
+  State<_LimitForm> createState() => _LimitFormState();
+}
+
+class _LimitFormState extends State<_LimitForm> {
+  late final _amount = TextEditingController(
+    text: widget.initial == null ? '' : widget.initial!.toStringAsFixed(2),
+  );
+  late String _categoryId = widget.categories.first.id;
+  String? _error;
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    final amount = parseAmount(_amount.text);
+    if (amount == null || amount <= 0) {
+      setState(() => _error = 'Enter a monthly limit above zero');
+      return;
+    }
+    Navigator.of(context).pop(_LimitResult(_categoryId, amount));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (widget.categories.length > 1) ...[
+          Text('CATEGORY', style: eyebrow(context)),
+          const SizedBox(height: 10),
+          ChoiceWrap<String>(
+            values: widget.categories.map((c) => c.id).toList(),
+            selected: _categoryId,
+            label: Categories.labelOf,
+            onChanged: (id) => setState(() => _categoryId = id),
+          ),
+          const SizedBox(height: 24),
+        ],
+        Text('MONTHLY LIMIT', style: eyebrow(context)),
+        const SizedBox(height: 8),
+        AmountField(
+          controller: _amount,
+          errorText: _error,
+          onSubmitted: (_) => _save(),
+          onChanged: (_) {
+            if (_error != null) setState(() => _error = null);
+          },
+        ),
+        const SizedBox(height: 24),
+        FilledButton(onPressed: _save, child: const Text('Save')),
+        if (widget.canRemove) ...[
+          const SizedBox(height: 8),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: p.danger),
+            onPressed: () =>
+                Navigator.of(context).pop(_LimitResult(_categoryId, null)),
+            child: const Text('Remove budget'),
+          ),
+        ],
+      ],
     );
   }
 }
