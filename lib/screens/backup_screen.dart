@@ -10,6 +10,7 @@ import '../state/ledger_state.dart';
 import '../reports/savings.dart';
 import '../storage/ledger_database.dart';
 import '../storage/vault_cipher.dart';
+import '../theme/ledger_theme.dart';
 import 'backup_download_stub.dart'
     if (dart.library.html) 'backup_download_web.dart' as web_download;
 
@@ -63,7 +64,7 @@ class _BackupScreenState extends State<BackupScreen> {
         if (destination == null) return;
         await XFile.fromData(bytes, name: fileName).saveTo(destination.path);
       }
-      _message('Encrypted backup created. Keep its password somewhere safe.');
+      _message('Backup saved. Keep the password somewhere safe.');
     });
   }
 
@@ -77,9 +78,10 @@ class _BackupScreenState extends State<BackupScreen> {
     final replace = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Replace device data?'),
+        title: const Text('Replace what\'s on this device?'),
         content: const Text(
-          'Importing this backup replaces the current transactions, budgets, and savings data.',
+          'The entries, budgets and savings here will be swapped for the '
+          'ones in the backup.',
         ),
         actions: [
           TextButton(
@@ -110,7 +112,7 @@ class _BackupScreenState extends State<BackupScreen> {
         widget.budget.load(),
         widget.savings.load(),
       ]);
-      _message('Backup restored.');
+      _message('Backup restored');
     });
   }
 
@@ -126,8 +128,8 @@ class _BackupScreenState extends State<BackupScreen> {
       await action();
     } catch (error) {
       _message(error is SecretBoxAuthenticationError
-          ? 'That password is incorrect or the backup is damaged.'
-          : 'Backup operation failed: $error');
+          ? 'Wrong password, or the file is damaged.'
+          : 'That didn\'t work: $error');
     } finally {
       if (mounted) setState(() => _working = false);
     }
@@ -142,39 +144,59 @@ class _BackupScreenState extends State<BackupScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
+    final body = TextStyle(fontSize: 15, height: 1.5, color: p.inkMuted);
     return Scaffold(
-      appBar: AppBar(title: const Text('Data backup')),
+      appBar: AppBar(title: const Text('Backup')),
       body: ListView(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
         children: [
-          Icon(Icons.lock_outline,
-              size: 48, color: Theme.of(context).colorScheme.primary),
-          const SizedBox(height: 12),
-          const Text(
-            'Your local database is encrypted on this device. Create a separate encrypted backup to move data to another device or keep an offline copy.',
-            textAlign: TextAlign.center,
+          Text(
+            'Ledger already encrypts everything on this device. A backup is '
+            'a separate encrypted file you can keep somewhere else, or use '
+            'to move your entries to a new phone.',
+            style: body,
           ),
-          const SizedBox(height: 24),
-          FilledButton.icon(
+          const SizedBox(height: 28),
+          FilledButton(
             onPressed: _working ? null : _exportBackup,
-            icon: const Icon(Icons.upload_file),
-            label: const Text('Create encrypted backup'),
+            child: const Text('Create backup file'),
           ),
-          const SizedBox(height: 12),
-          OutlinedButton.icon(
+          const SizedBox(height: 10),
+          OutlinedButton(
             onPressed: _working ? null : _importBackup,
-            icon: const Icon(Icons.download),
-            label: const Text('Restore backup'),
+            child: const Text('Restore from a file'),
           ),
-          if (_working) ...[
-            const SizedBox(height: 24),
-            const Center(child: CircularProgressIndicator()),
-          ],
-          const SizedBox(height: 20),
-          const Text(
-            'The backup password is not stored or recoverable. Without it, the backup cannot be restored.',
-            style: TextStyle(color: Colors.grey),
-            textAlign: TextAlign.center,
+          SizedBox(
+            height: 56,
+            child: _working
+                ? Center(
+                    child: SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                          strokeWidth: 1.5, color: p.inkMuted),
+                    ),
+                  )
+                : null,
+          ),
+          const Divider(),
+          const SizedBox(height: 16),
+          Text('ABOUT THE PASSWORD', style: eyebrow(context)),
+          const SizedBox(height: 8),
+          Text(
+            'Each backup is locked with a password you choose. It is not '
+            'stored anywhere, so if it is lost the file cannot be opened. '
+            'Write it down.',
+            style: body,
+          ),
+          const SizedBox(height: 16),
+          Text('RESTORING', style: eyebrow(context)),
+          const SizedBox(height: 8),
+          Text(
+            'Restoring replaces what is on this device with the contents of '
+            'the file. You will be asked to confirm first.',
+            style: body,
           ),
         ],
       ),
@@ -204,11 +226,11 @@ class _BackupPasswordDialogState extends State<_BackupPasswordDialog> {
 
   void _submit() {
     if (_password.text.length < 10) {
-      setState(() => _error = 'Use at least 10 characters.');
+      setState(() => _error = 'Use at least 10 characters');
       return;
     }
     if (widget.confirm && _password.text != _confirmation.text) {
-      setState(() => _error = 'The passwords do not match.');
+      setState(() => _error = 'The two passwords differ');
       return;
     }
     Navigator.pop(context, _password.text);
@@ -216,7 +238,7 @@ class _BackupPasswordDialogState extends State<_BackupPasswordDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-        title: Text(widget.confirm ? 'Set backup password' : 'Backup password'),
+        title: Text(widget.confirm ? 'Choose a password' : 'Backup password'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -226,7 +248,8 @@ class _BackupPasswordDialogState extends State<_BackupPasswordDialog> {
               autofocus: true,
               decoration: const InputDecoration(labelText: 'Password'),
             ),
-            if (widget.confirm)
+            if (widget.confirm) ...[
+              const SizedBox(height: 12),
               TextField(
                 controller: _confirmation,
                 obscureText: true,
@@ -234,10 +257,12 @@ class _BackupPasswordDialogState extends State<_BackupPasswordDialog> {
                     const InputDecoration(labelText: 'Confirm password'),
                 onSubmitted: (_) => _submit(),
               ),
+            ],
             if (_error != null)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
-                child: Text(_error!, style: const TextStyle(color: Colors.red)),
+                child: Text(_error!,
+                    style: TextStyle(color: context.palette.danger)),
               ),
           ],
         ),
