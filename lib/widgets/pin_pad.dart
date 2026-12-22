@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../storage/pin_store.dart';
+import '../theme/ledger_theme.dart';
 
 class PinPad extends StatefulWidget {
   /// Called with the full PIN. Return true to accept (dots stay filled),
@@ -99,7 +100,7 @@ class _PinPadState extends State<PinPad> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final p = context.palette;
 
     return Focus(
       autofocus: true,
@@ -116,40 +117,38 @@ class _PinPadState extends State<PinPad> with SingleTickerProviderStateMixin {
             },
             child: Semantics(
               label: '${_digits.length} of $_length digits entered',
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: List.generate(_length, (i) {
-                  final filled = i < _digits.length;
-                  return AnimatedContainer(
-                    duration: const Duration(milliseconds: 120),
-                    margin: const EdgeInsets.symmetric(horizontal: 8),
-                    width: 14,
-                    height: 14,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: filled ? scheme.primary : Colors.transparent,
-                      border: Border.all(
-                        color: filled ? scheme.primary : scheme.outline,
-                        width: 2,
-                      ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 32),
+                child: Row(
+                  children: [
+                    ...List.generate(_length, (i) {
+                      final filled = i < _digits.length;
+                      return AnimatedContainer(
+                        duration: const Duration(milliseconds: 120),
+                        margin: const EdgeInsets.only(right: 14),
+                        width: 12,
+                        height: 12,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: filled ? p.ink : p.wash,
+                        ),
+                      );
+                    }),
+                    const Spacer(),
+                    SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: _busy
+                          ? CircularProgressIndicator(
+                              strokeWidth: 1.5, color: p.inkMuted)
+                          : null,
                     ),
-                  );
-                }),
+                  ],
+                ),
               ),
             ),
           ),
-          SizedBox(
-            height: 32,
-            child: Center(
-              child: _busy
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : null,
-            ),
-          ),
+          const SizedBox(height: 40),
           for (final row in const [
             ['1', '2', '3'],
             ['4', '5', '6'],
@@ -167,10 +166,11 @@ class _PinPadState extends State<PinPad> with SingleTickerProviderStateMixin {
               _slot(
                 IconButton(
                   tooltip: 'Delete',
-                  iconSize: 28,
+                  iconSize: 24,
+                  color: context.palette.ink,
                   onPressed:
                       _acceptsInput && _digits.isNotEmpty ? _removeLast : null,
-                  icon: const Icon(Icons.backspace_outlined),
+                  icon: const Icon(Icons.backspace_outlined, weight: 300),
                 ),
               ),
             ],
@@ -181,13 +181,13 @@ class _PinPadState extends State<PinPad> with SingleTickerProviderStateMixin {
   }
 
   Widget _slot(Widget child) => SizedBox(
-        width: 88,
-        height: 80,
+        width: 96,
+        height: 76,
         child: Center(child: child),
       );
 
   Widget _digitKey(String digit) {
-    final theme = Theme.of(context);
+    final p = context.palette;
     return _slot(
       SizedBox(
         width: 72,
@@ -196,9 +196,14 @@ class _PinPadState extends State<PinPad> with SingleTickerProviderStateMixin {
           onPressed: _acceptsInput ? () => _add(digit) : null,
           style: TextButton.styleFrom(
             shape: const CircleBorder(),
-            backgroundColor: theme.colorScheme.primary.withOpacity(0.08),
-            foregroundColor: theme.colorScheme.onSurface,
-            textStyle: theme.textTheme.headlineSmall,
+            foregroundColor: p.ink,
+            disabledForegroundColor: p.inkFaint,
+            overlayColor: p.ink,
+            textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                  fontSize: 30,
+                  fontWeight: FontWeight.w400,
+                  fontFeatures: tabular,
+                ),
           ),
           child: Text(digit),
         ),

@@ -69,7 +69,7 @@ class _PinSetupScreenState extends State<PinSetupScreen> {
           setState(() {
             _stage = _Stage.create;
             _firstEntry = '';
-            _error = 'The PINs didn\'t match. Let\'s start again.';
+            _error = 'Those didn\'t match. Choose your PIN again.';
           });
           return false;
         }
@@ -106,11 +106,11 @@ class _PinSetupScreenState extends State<PinSetupScreen> {
   String get _hint {
     switch (_stage) {
       case _Stage.current:
-        return 'Confirm it\'s you before changing your PIN.';
+        return 'Enter the PIN you use now.';
       case _Stage.create:
-        return 'You\'ll enter these 6 digits each time you open Ledger.';
+        return 'Six digits. You\'ll enter them each time Ledger opens.';
       case _Stage.confirm:
-        return 'Enter the same 6 digits again.';
+        return 'Once more, to be sure.';
     }
   }
 
@@ -118,9 +118,6 @@ class _PinSetupScreenState extends State<PinSetupScreen> {
   Widget build(BuildContext context) {
     return PinScaffold(
       appBar: widget.isChange ? AppBar(title: const Text('Change PIN')) : null,
-      icon: _stage == _Stage.confirm
-          ? Icons.verified_user_outlined
-          : Icons.dialpad,
       title: _title,
       message: _error ?? _hint,
       messageIsError: _error != null,

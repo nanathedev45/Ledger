@@ -147,22 +147,23 @@ class _AppearanceSection extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 20),
-        SizedBox(
-          height: 104,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            itemCount: namedThemes.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 12),
-            itemBuilder: (context, i) {
-              final t = namedThemes[i];
-              return _ThemeSwatch(
-                name: t.name,
-                palette: paletteFor(t.tone, t.accent, brightness),
-                selected: named == t,
-                onTap: () => appearance.apply(t),
-              );
-            },
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Row(
+            children: [
+              for (var i = 0; i < namedThemes.length; i++) ...[
+                if (i > 0) const SizedBox(width: 10),
+                Expanded(
+                  child: _ThemeSwatch(
+                    name: namedThemes[i].name,
+                    palette: paletteFor(
+                        namedThemes[i].tone, namedThemes[i].accent, brightness),
+                    selected: named == namedThemes[i],
+                    onTap: () => appearance.apply(namedThemes[i]),
+                  ),
+                ),
+              ],
+            ],
           ),
         ),
         Padding(
@@ -232,7 +233,6 @@ class _ThemeSwatch extends StatelessWidget {
           children: [
             AnimatedContainer(
               duration: const Duration(milliseconds: 160),
-              width: 72,
               height: 76,
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
@@ -246,7 +246,10 @@ class _ThemeSwatch extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(width: 34, height: 6, color: palette.ink),
+                  FractionallySizedBox(
+                    widthFactor: 0.7,
+                    child: Container(height: 6, color: palette.ink),
+                  ),
                   const SizedBox(height: 6),
                   Container(width: 22, height: 3, color: palette.inkFaint),
                   const Spacer(),

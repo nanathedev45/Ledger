@@ -162,9 +162,12 @@ ThemeData buildLedgerTheme(Brightness brightness, [LedgerPalette? palette]) {
       elevation: 0,
       scrolledUnderElevation: 0,
       centerTitle: false,
-      titleTextStyle: text.titleLarge?.copyWith(
+      toolbarHeight: 64,
+      titleSpacing: 20,
+      titleTextStyle: text.headlineSmall?.copyWith(
+        fontSize: 26,
         fontWeight: FontWeight.w600,
-        letterSpacing: -0.3,
+        letterSpacing: -0.6,
         color: p.ink,
       ),
     ),
@@ -196,7 +199,7 @@ ThemeData buildLedgerTheme(Brightness brightness, [LedgerPalette? palette]) {
         disabledForegroundColor: p.inkFaint,
         minimumSize: const Size(64, 50),
         shape: shape,
-        textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+        textStyle: text.labelLarge?.copyWith(fontSize: 15, fontWeight: FontWeight.w600),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
@@ -205,14 +208,14 @@ ThemeData buildLedgerTheme(Brightness brightness, [LedgerPalette? palette]) {
         side: BorderSide(color: p.rule),
         minimumSize: const Size(64, 50),
         shape: shape,
-        textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+        textStyle: text.labelLarge?.copyWith(fontSize: 15, fontWeight: FontWeight.w600),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
         foregroundColor: p.ink,
         shape: shape,
-        textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+        textStyle: text.labelLarge?.copyWith(fontSize: 14, fontWeight: FontWeight.w600),
       ),
     ),
     iconButtonTheme: IconButtonThemeData(

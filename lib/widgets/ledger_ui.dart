@@ -155,6 +155,7 @@ class Meter extends StatelessWidget {
     return ClipRRect(
       borderRadius: BorderRadius.circular(height),
       child: SizedBox(
+        width: double.infinity,
         height: height,
         child: Stack(
           children: [

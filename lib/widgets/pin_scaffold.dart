@@ -1,11 +1,12 @@
 // lib/widgets/pin_scaffold.dart
 //
-// Shared layout for the PIN screens: icon, title, message line, pad.
+// Shared layout for the PIN screens: wordmark, title, message line, pad.
 
 import 'package:flutter/material.dart';
 
+import '../theme/ledger_theme.dart';
+
 class PinScaffold extends StatelessWidget {
-  final IconData icon;
   final String title;
   final String message;
   final bool messageIsError;
@@ -15,7 +16,6 @@ class PinScaffold extends StatelessWidget {
 
   const PinScaffold({
     Key? key,
-    required this.icon,
     required this.title,
     required this.message,
     required this.pad,
@@ -27,48 +27,58 @@ class PinScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
+    final p = context.palette;
     return Scaffold(
       appBar: appBar,
       body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                CircleAvatar(
-                  radius: 32,
-                  backgroundColor: scheme.primaryContainer,
-                  child: Icon(icon, size: 32, color: scheme.onPrimaryContainer),
-                ),
-                const SizedBox(height: 20),
-                Text(
-                  title,
-                  style: theme.textTheme.headlineSmall
-                      ?.copyWith(fontWeight: FontWeight.w600),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 8),
-                SizedBox(
-                  height: 40,
-                  child: Text(
-                    message,
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: messageIsError
-                          ? scheme.error
-                          : scheme.onSurface.withOpacity(0.7),
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: constraints.maxHeight),
+              child: IntrinsicHeight(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (appBar == null)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(32, 20, 32, 0),
+                        child: Text('LEDGER', style: eyebrow(context)),
+                      ),
+                    const Spacer(),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 32),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            title,
+                            style: theme.textTheme.headlineSmall?.copyWith(
+                              fontSize: 28,
+                              letterSpacing: -0.6,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          SizedBox(
+                            height: 44,
+                            child: Text(
+                              message,
+                              style: TextStyle(
+                                fontSize: 15,
+                                height: 1.4,
+                                color: messageIsError ? p.danger : p.inkMuted,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
+                    const SizedBox(height: 16),
+                    pad,
+                    if (footer != null) footer! else const SizedBox(height: 48),
+                    const SizedBox(height: 12),
+                  ],
                 ),
-                const SizedBox(height: 16),
-                pad,
-                if (footer != null) ...[
-                  const SizedBox(height: 8),
-                  footer!,
-                ],
-              ],
+              ),
             ),
           ),
         ),

@@ -89,13 +89,12 @@ class _PinUnlockScreenState extends State<PinUnlockScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        icon: const Icon(Icons.warning_amber_rounded),
         title: const Text('Forgot your PIN?'),
         content: const Text(
-          'Your PIN can\'t be recovered. To set a new one, all data on this '
-          'device — transactions, budgets and savings — will be erased.\n\n'
-          'If you made an encrypted backup, you can restore it afterwards '
-          'from Profile › Settings.',
+          'There is no way to recover it. Setting a new PIN erases every '
+          'entry, budget and saving on this device.\n\n'
+          'If you have a backup file, restore it afterwards from Settings, '
+          'Backup and restore.',
         ),
         actions: [
           TextButton(
@@ -124,14 +123,13 @@ class _PinUnlockScreenState extends State<PinUnlockScreen> {
       final text = secs >= 60 ? '${(secs / 60).ceil()} min' : '$secs s';
       return 'Too many wrong attempts.\nTry again in $text.';
     }
-    return _error ?? 'Enter your 6-digit PIN';
+    return _error ?? 'Your entries are locked until you do.';
   }
 
   @override
   Widget build(BuildContext context) {
     return PinScaffold(
-      icon: Icons.lock_outline,
-      title: 'Welcome back',
+      title: 'Enter your PIN',
       message: _message,
       messageIsError: _error != null || _lockedUntil != null,
       pad: PinPad(
